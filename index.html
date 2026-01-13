@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Momentum Swing Desk (1-7 Days) [NSE]</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-primary: #1a1a1a; --bg-secondary: #2a2a2a; --card-bg: #333; --border-color: #BDB76B; --input-bg: #444;
+            --green: #4CAF50; --yellow: #FFC107; --red: #F44336; --profit-green: #66BB6A; --loss-red: #EF5350;
+            --heading-gradient: linear-gradient(135deg, #FFD700 0%, #FFFFFF 100%);
+            --text-gradient: linear-gradient(135deg, #FFD700 0%, #FFFFFF 100%);
+            --number-gradient: linear-gradient(135deg, #FFD700 0%, #FFFFFF 100%);
+        }
+        [data-theme="light"] {
+            --bg-primary: #F0F8FF; --bg-secondary: #E6F3FF; --card-bg: #FFF; --border-color: #8FBC8F; --input-bg: #F5F5DC;
+            --green: #2E7D32; --yellow: #F57C00; --red: #C62828; --profit-green: #43A047; --loss-red: #E53935;
+            --heading-gradient: linear-gradient(135deg, #556B2F 0%, #2E8B57 100%);
+            --text-gradient: linear-gradient(135deg, #556B2F 0%, #4682B4 100%);
+            --number-gradient: linear-gradient(135deg, #2E8B57 0%, #4682B4 100%);
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: var(--bg-primary); margin: 0; padding: 20px; transition: all 0.3s;
+        }
+        .header { text-align: center; margin-bottom: 20px; padding: 20px 0; }
+        .theme-toggle {
+            background: var(--input-bg); border: 2px solid var(--border-color);
+            padding: 10px 20px; border-radius: 25px; cursor: pointer; font-weight: bold;
+            margin-top: 10px; transition: all 0.2s; display: inline-block;
+        }
+        .theme-toggle:hover { background: var(--border-color); transform: scale(1.05); }
+        .container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1400px; margin: auto; }
+        .panel { background: var(--card-bg); padding: 20px; border-radius: 12px; border: 2px solid var(--border-color); box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        
+        /* Gradient Text Styling */
+        .gradient-heading {
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: bold;
+        }
+        .gradient-text {
+            background: var(--text-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gradient-number {
+            background: var(--number-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: bold;
+        }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border: 1px solid var(--border-color); }
+        th { background: var(--heading-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+        th span { font-weight: bold; }
+        .sector-scroll { max-height: 500px; overflow-y: auto; margin-top: 15px; }
+        input, select, button {
+            background: var(--input-bg); border: 2px solid var(--border-color);
+            padding: 10px; margin: 5px 0; border-radius: 6px; width: 100%; box-sizing: border-box;
+        }
+        
+        /* Ensure text is visible in inputs and buttons */
+        input, select, textarea {
+            color: #ffffff;
+        }
+        [data-theme="light"] input,
+        [data-theme="light"] select,
+        [data-theme="light"] textarea {
+            color: #333333;
+        }
+        
+        button:not(.theme-toggle):not(.refresh-btn) { 
+            cursor: pointer; font-weight: bold; transition: all 0.2s;
+            background: var(--heading-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            border: 2px solid var(--border-color);
+        }
+        button:not(.theme-toggle):not(.refresh-btn):hover { 
+            background: var(--border-color); 
+            -webkit-text-fill-color: var(--bg-primary);
+            transform: scale(1.05); 
+        }
+        
+        /* Refresh/Reset Button */
+        .refresh-btn {
+            background: linear-gradient(135deg, #FF6B6B 0%, #FFD700 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            border: 2px solid #FF6B6B;
+            margin-top: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            padding: 10px;
+            border-radius: 6px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .refresh-btn:hover {
+            background: #FF6B6B;
+            -webkit-text-fill-color: var(--bg-primary);
+            transform: scale(1.05);
+        }
+        
+        .checklist { list-style: none; padding: 0; }
+        .checklist li { 
+            margin: 10px 0; 
+            padding: 12px; 
+            background: var(--bg-secondary); 
+            border-radius: 8px; 
+            border-left: 5px solid; 
+            color: #ffffff;
+        }
+        [data-theme="light"] .checklist li {
+            color: #333333;
+        }
+        
+        /* Toned-down analysis colors - ensure good contrast */
+        .green { 
+            color: #d4edda !important; 
+            border-left-color: rgba(76, 175, 80, 0.8) !important; 
+            background: rgba(76, 175, 80, 0.15) !important;
+        }
+        .yellow { 
+            color: #fff3cd !important; 
+            border-left-color: rgba(255, 193, 7, 0.8) !important; 
+            background: rgba(255, 193, 7, 0.15) !important;
+        }
+        .red { 
+            color: #f8d7da !important; 
+            border-left-color: rgba(244, 67, 54, 0.8) !important; 
+            background: rgba(244, 67, 54, 0.15) !important;
+        }
+        
+        .status-green { color: rgba(76, 175, 80, 0.9); }
+        .status-yellow { color: rgba(255, 193, 7, 0.9); }
+        .status-red { color: rgba(244, 67, 54, 0.9); }
+        
+        .profit-loss-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .pl-box {
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid;
+            color: #ffffff;
+        }
+        [data-theme="light"] .pl-box {
+            color: #333333;
+        }
+        .pl-profit { 
+            border-color: rgba(102, 187, 106, 0.7); 
+            background: rgba(102, 187, 106, 0.12); 
+        }
+        .pl-loss { 
+            border-color: rgba(239, 83, 80, 0.7); 
+            background: rgba(239, 83, 80, 0.12); 
+        }
+        .pl-number {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+        .profit-text { color: rgba(102, 187, 106, 0.95); }
+        .loss-text { color: rgba(239, 83, 80, 0.95); }
+        
+        /* Light mode overrides for analysis colors */
+        [data-theme="light"] .green { 
+            color: #155724 !important; 
+            border-left-color: rgba(46, 125, 50, 0.8) !important; 
+            background: rgba(46, 125, 50, 0.1) !important;
+        }
+        [data-theme="light"] .yellow { 
+            color: #856404 !important; 
+            border-left-color: rgba(245, 124, 0, 0.8) !important; 
+            background: rgba(245, 124, 0, 0.1) !important;
+        }
+        [data-theme="light"] .red { 
+            color: #721c24 !important; 
+            border-left-color: rgba(198, 40, 40, 0.8) !important; 
+            background: rgba(198, 40, 40, 0.1) !important;
+        }
+        [data-theme="light"] .status-green { color: rgba(46, 125, 50, 0.9); }
+        [data-theme="light"] .status-yellow { color: rgba(245, 124, 0, 0.9); }
+        [data-theme="light"] .status-red { color: rgba(198, 40, 40, 0.9); }
+        [data-theme="light"] .pl-profit { 
+            border-color: rgba(67, 160, 71, 0.7); 
+            background: rgba(67, 160, 71, 0.1); 
+        }
+        [data-theme="light"] .pl-loss { 
+            border-color: rgba(229, 57, 53, 0.7); 
+            background: rgba(229, 57, 53, 0.1); 
+        }
+        [data-theme="light"] .profit-text { color: rgba(67, 160, 71, 0.95); }
+        [data-theme="light"] .loss-text { color: rgba(229, 57, 53, 0.95); }
+        
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+            .profit-loss-grid { grid-template-columns: 1fr; }
+        }
+        
+        h1, h2 { 
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3); 
+            margin-top: 0; 
+        }
+        .filter-controls { display: flex; gap: 10px; margin-bottom: 15px; }
+        .filter-controls input, .filter-controls select { flex: 1; }
+        
+        /* Apply gradients to specific elements */
+        h1, h2, #alerts strong, .pl-box strong {
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        /* Table headers and important numbers */
+        #sectortable td:first-child {
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 600;
+        }
+        
+        /* Important numbers in tables */
+        #sectortable td:nth-child(2),
+        #sectortable td:nth-child(3) {
+            background: var(--number-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: bold;
+        }
+        
+        /* Theme toggle button text */
+        .theme-toggle {
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .theme-toggle:hover {
+            -webkit-text-fill-color: var(--bg-primary) !important;
+        }
+        
+        /* Ensure regular text is visible */
+        #swingplan, #alerts {
+            color: #ffffff;
+        }
+        [data-theme="light"] #swingplan,
+        [data-theme="light"] #alerts {
+            color: #333333;
+        }
+        
+        /* Placeholder styling */
+        ::placeholder {
+            opacity: 0.7;
+        }
+        [data-theme="light"] ::placeholder {
+            color: #666666;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="gradient-heading">🚀 Momentum Swing Trading Desk (1-7 Days Hold) [NSE/BSE]</h1>
+        <p style="margin: 5px 0 0 0; opacity: 0.8;" class="gradient-text">High-probability setups • Swing optimized • ₹1 Lakh Capital</p>
+        <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">🌙 Switch to Light Mode</button>
+    </div>
+   
+    <div class="container">
+        <div class="panel">
+            <h2 class="gradient-heading">📈 Stock Swing Checklist</h2>
+            <input id="stock" placeholder="e.g., TCS.NS or RELIANCE.BO" />
+            <select id="sector">
+                <!-- Sectors will be populated from sectorData -->
+            </select>
+            <input id="price" type="number" step="0.01" placeholder="Current Price (₹)" />
+            <input id="rsi" type="number" placeholder="RSI(14) Daily" min="0" max="100" />
+            <input id="volavg" type="number" placeholder="20D Avg Volume (e.g., 1000000)" />
+            <input id="adx" type="number" placeholder="ADX (Trend Strength)" />
+            <input id="trix" type="number" step="0.01" placeholder="TRIX Value (e.g., 0.5)" />
+            <input id="capital" type="number" placeholder="Capital (₹Lakhs)" value="1" />
+            <button onclick="runSwingChecklist()">🚀 Analyze Swing Setup</button>
+            <button class="refresh-btn" onclick="resetChecklist()">🔄 Refresh/Reset Form</button>
+            <ul id="checklist" class="checklist"></ul>
+            <div id="swingplan" style="margin-top:15px;"></div>
+        </div>
+        <div class="panel">
+            <h2 class="gradient-heading">📊 Sector Momentum Ranks (NSE/BSE)</h2>
+            <div class="filter-controls">
+                <input id="sectorFilter" placeholder="Filter by sector..." onkeyup="filterSectors()">
+                <select id="statusFilter" onchange="filterSectors()">
+                    <option value="">All Status</option>
+                    <option value="green">Strong Bullish</option>
+                    <option value="yellow">Moderate</option>
+                    <option value="red">Weak/Cautious</option>
+                </select>
+            </div>
+            <div class="sector-scroll">
+                <table id="sectortable">
+                    <thead>
+                        <tr>
+                            <th><span>Sector</span></th>
+                            <th><span>RSI Rank</span></th>
+                            <th><span>20D Avg Vol</span></th>
+                            <th><span>Status</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="sectorBody">
+                        <!-- Sectors will be populated from JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+            <canvas id="swingchart" width="400" height="200"></canvas>
+        </div>
+        <div class="panel" style="grid-column: span 2;">
+            <h2 class="gradient-heading">⏰ Swing Trade Plan (1-7 Days) - Profit/Loss Calculator</h2>
+            <div id="alerts">Input data → Get: Entry/SL/Targets + Trailing Rules. Max hold: 7 days or RSI>80. ₹1 Lakh capital = ₹2,000 risk max.</div>
+            <div id="profitLossGrid" class="profit-loss-grid">
+                <!-- Profit/Loss boxes will be populated here -->
+            </div>
+        </div>
+    </div>
+    <script>
+        // Complete NSE/BSE Sector Data with RSI Rank, Volume, and Status
+        const sectorData = [
+            { sector: "IT", rsi: 68, vol: "1.75M", status: "🔥 Hot", statusClass: "yellow" },
+            { sector: "Automobiles", rsi: 62, vol: "1.60M", status: "📈 Active", statusClass: "yellow" },
+            { sector: "Banking", rsi: 72, vol: "2.50M", status: "💼 Strong", statusClass: "green" },
+            { sector: "Financial Services", rsi: 58, vol: "1.80M", status: "📊 Steady", statusClass: "yellow" },
+            { sector: "FMCG", rsi: 55, vol: "1.20M", status: "🛒 Consistent", statusClass: "yellow" },
+            { sector: "Healthcare", rsi: 65, vol: "1.68M", status: "💊 Bullish", statusClass: "green" },
+            { sector: "Metals", rsi: 70, vol: "2.10M", status: "🔨 Breakout", statusClass: "green" },
+            { sector: "Oil & Gas", rsi: 48, vol: "1.45M", status: "⚠️ Cautious", statusClass: "red" },
+            { sector: "Realty", rsi: 75, vol: "0.95M", status: "🏗️ Surging", statusClass: "green" },
+            { sector: "Telecom", rsi: 52, vol: "1.30M", status: "📱 Moderate", statusClass: "yellow" },
+            { sector: "Consumer Durables", rsi: 60, vol: "1.10M", status: "🛋️ Stable", statusClass: "yellow" },
+            { sector: "Chemicals", rsi: 64, vol: "1.55M", status: "🧪 Growing", statusClass: "green" },
+            { sector: "Power", rsi: 73, vol: "1.90M", status: "⚡ High Momentum", statusClass: "green" },
+            { sector: "Infrastructure", rsi: 67, vol: "2.20M", status: "🏗️ Building", statusClass: "green" },
+            { sector: "Cement", rsi: 59, vol: "1.40M", status: "🧱 Solid", statusClass: "yellow" },
+            { sector: "Pharmaceuticals", rsi: 63, vol: "1.85M", status: "💉 Steady", statusClass: "yellow" },
+            { sector: "Textiles", rsi: 51, vol: "0.85M", status: "🧵 Neutral", statusClass: "yellow" },
+            { sector: "Media & Entertainment", rsi: 66, vol: "1.25M", status: "🎬 Active", statusClass: "green" },
+            { sector: "Retail", rsi: 57, vol: "1.15M", status: "🛍️ Moderate", statusClass: "yellow" },
+            { sector: "Logistics", rsi: 69, vol: "0.92M", status: "🚚 Moving", statusClass: "green" },
+            { sector: "Aviation", rsi: 45, vol: "1.08M", status: "✈️ Volatile", statusClass: "red" },
+            { sector: "Shipping", rsi: 71, vol: "0.78M", status: "🚢 Rising", statusClass: "green" },
+            { sector: "Sugar", rsi: 54, vol: "0.65M", status: "🍬 Sweet Spot", statusClass: "yellow" },
+            { sector: "Fertilizers", rsi: 61, vol: "1.32M", status: "🌾 Growing", statusClass: "yellow" },
+            { sector: "Pesticides", rsi: 58, vol: "0.45M", status: "🐛 Steady", statusClass: "yellow" },
+            { sector: "Paper", rsi: 49, vol: "0.38M", status: "📄 Weak", statusClass: "red" },
+            { sector: "Tyres", rsi: 62, vol: "1.28M", status: "🛞 Rolling", statusClass: "yellow" },
+            { sector: "Engineering", rsi: 65, vol: "1.72M", status: "⚙️ Strong", statusClass: "green" },
+            { sector: "Capital Goods", rsi: 68, vol: "1.95M", status: "🏭 Bullish", statusClass: "green" },
+            { sector: "Tourism & Hotels", rsi: 56, vol: "0.88M", status: "🏨 Recovering", statusClass: "yellow" },
+            { sector: "IT Services", rsi: 70, vol: "2.05M", status: "💻 Hot", statusClass: "green" },
+            { sector: "Fintech", rsi: 76, vol: "1.35M", status: "📱 High Growth", statusClass: "green" },
+            { sector: "E-commerce", rsi: 74, vol: "1.65M", status: "🛒 Surging", statusClass: "green" },
+            { sector: "Renewable Energy", rsi: 78, vol: "1.42M", status: "🌞 Super Strong", statusClass: "green" },
+            { sector: "Defence", rsi: 72, vol: "1.18M", status: "🛡️ Strong", statusClass: "green" },
+            { sector: "Railways", rsi: 77, vol: "1.55M", status: "🚆 High Momentum", statusClass: "green" },
+            { sector: "Ports", rsi: 64, vol: "0.82M", status: "⚓ Steady", statusClass: "yellow" },
+            { sector: "Insurance", rsi: 59, vol: "1.25M", status: "🛡️ Moderate", statusClass: "yellow" },
+            { sector: "NBFC", rsi: 61, vol: "2.35M", status: "💰 Active", statusClass: "yellow" },
+            { sector: "Microfinance", rsi: 53, vol: "0.95M", status: "💵 Neutral", statusClass: "yellow" },
+            { sector: "Diamond & Jewellery", rsi: 50, vol: "0.75M", status: "💎 Cautious", statusClass: "red" },
+            { sector: "Food Processing", rsi: 57, vol: "1.05M", status: "🍎 Steady", statusClass: "yellow" },
+            { sector: "Beverages", rsi: 55, vol: "1.12M", status: "🥤 Consistent", statusClass: "yellow" },
+            { sector: "Tobacco", rsi: 47, vol: "0.68M", status: "🚬 Declining", statusClass: "red" },
+            { sector: "Mining", rsi: 66, vol: "0.92M", status: "⛏️ Strong", statusClass: "green" },
+            { sector: "Shipping & Logistics", rsi: 63, vol: "1.15M", status: "🚚 Growing", statusClass: "yellow" },
+            { sector: "Construction", rsi: 67, vol: "1.88M", status: "🏗️ Active", statusClass: "green" },
+            { sector: "Home Finance", rsi: 60, vol: "1.32M", status: "🏠 Stable", statusClass: "yellow" },
+            { sector: "Education", rsi: 52, vol: "0.58M", status: "📚 Slow", statusClass: "yellow" },
+            { sector: "Hospitality", rsi: 54, vol: "0.72M", status: "🏨 Recovering", statusClass: "yellow" }
+        ];
+
+        let isLight = false;
+        
+        // Initialize sectors on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            populateSectorTable();
+            populateSectorDropdown();
+            // Set initial colors for inputs
+            updateInputColors();
+        });
+        
+        function updateInputColors() {
+            const inputs = document.querySelectorAll('input, select, textarea');
+            inputs.forEach(input => {
+                if (!isLight) {
+                    input.style.color = '#ffffff';
+                } else {
+                    input.style.color = '#333333';
+                }
+            });
+        }
+        
+        function populateSectorTable() {
+            const tbody = document.getElementById('sectorBody');
+            tbody.innerHTML = sectorData.map(sector => `
+                <tr class="sector-row">
+                    <td>${sector.sector}</td>
+                    <td class="gradient-number">${sector.rsi}</td>
+                    <td class="gradient-number">${sector.vol}</td>
+                    <td class="status status-${sector.statusClass}">${sector.status}</td>
+                </tr>
+            `).join('');
+        }
+        
+        function resetChecklist() {
+            // Clear all input fields
+            document.getElementById('stock').value = '';
+            document.getElementById('sector').value = '';
+            document.getElementById('price').value = '';
+            document.getElementById('rsi').value = '';
+            document.getElementById('volavg').value = '';
+            document.getElementById('adx').value = '';
+            document.getElementById('trix').value = '';
+            document.getElementById('capital').value = '1'; // Keep default capital
+            
+            // Clear checklist results
+            document.getElementById('checklist').innerHTML = '';
+            document.getElementById('swingplan').innerHTML = '';
+            document.getElementById('profitLossGrid').innerHTML = '';
+            
+            // Show reset notification
+            document.getElementById('alerts').innerHTML = '🔄 Form reset! Ready for new stock analysis. Enter values above.';
+            document.getElementById('alerts').style.color = '#FFD700';
+            
+            // Reset to original message after 3 seconds
+            setTimeout(() => {
+                document.getElementById('alerts').innerHTML = 'Input data → Get: Entry/SL/Targets + Trailing Rules. Max hold: 7 days or RSI>80. ₹1 Lakh capital = ₹2,000 risk max.';
+                document.getElementById('alerts').style.color = '';
+            }, 3000);
+        }
+        
+        function populateSectorDropdown() {
+            const select = document.getElementById('sector');
+            select.innerHTML = '<option value="">Select Sector</option>' + 
+                sectorData.map(sector => `<option value="${sector.sector}">${sector.sector}</option>`).join('');
+        }
+        
+        function filterSectors() {
+            const filterText = document.getElementById('sectorFilter').value.toLowerCase();
+            const filterStatus = document.getElementById('statusFilter').value;
+            const rows = document.querySelectorAll('.sector-row');
+            
+            rows.forEach(row => {
+                const sector = row.cells[0].textContent.toLowerCase();
+                let statusClass = 'none';
+                
+                // Check status based on cell content or color
+                const statusCell = row.cells[3];
+                if (statusCell.classList.contains('status-green') || statusCell.textContent.includes('🔥') || statusCell.textContent.includes('Strong') || statusCell.textContent.includes('Bullish')) {
+                    statusClass = 'green';
+                } else if (statusCell.classList.contains('status-yellow') || statusCell.textContent.includes('📈') || statusCell.textContent.includes('Moderate') || statusCell.textContent.includes('Active')) {
+                    statusClass = 'yellow';
+                } else if (statusCell.classList.contains('status-red') || statusCell.textContent.includes('⚠️') || statusCell.textContent.includes('Cautious') || statusCell.textContent.includes('Weak')) {
+                    statusClass = 'red';
+                }
+                
+                const matchesText = sector.includes(filterText);
+                const matchesStatus = !filterStatus || statusClass === filterStatus;
+                
+                row.style.display = (matchesText && matchesStatus) ? '' : 'none';
+            });
+        }
+        
+        function toggleTheme() {
+            isLight = !isLight;
+            document.body.dataset.theme = isLight ? 'light' : '';
+            document.body.setAttribute('data-theme', isLight ? 'light' : '');
+            document.getElementById('themeBtn').textContent = isLight ? '🌞 Switch to Dark Mode' : '🌙 Switch to Light Mode';
+            
+            // Update input colors
+            updateInputColors();
+            // Update chart colors
+            updateChartColors();
+        }
+       
+        function runSwingChecklist() {
+            const stock = document.getElementById('stock').value || "N/A";
+            const sector = document.getElementById('sector').value || "Not Selected";
+            const price = parseFloat(document.getElementById('price').value) || 0;
+            const rsi = parseFloat(document.getElementById('rsi').value) || 0;
+            const volavg = parseFloat(document.getElementById('volavg').value) || 0;
+            const adx = parseFloat(document.getElementById('adx').value) || 0;
+            const trix = parseFloat(document.getElementById('trix').value) || 0;
+            const capital = parseFloat(document.getElementById('capital').value) * 100000;
+            
+            // Find sector data for selected sector
+            const sectorInfo = sectorData.find(s => s.sector === sector);
+            const sectorStatus = sectorInfo ? sectorInfo.status : "No Data";
+            const sectorRSI = sectorInfo ? sectorInfo.rsi : 0;
+           
+            const checklist = document.getElementById('checklist');
+            let score = 0, total = 6;
+           
+            // PURE TECHNICAL CHECKS ONLY
+            const checks = [
+                { cond: sectorInfo && sectorInfo.statusClass !== 'red', text: `Sector Momentum: ${sector} - ${sectorStatus} (RSI: ${sectorRSI})` },
+                { cond: rsi >=55 && rsi <=75, text: `Stock RSI Momentum: ${rsi} (55-75 ideal)` },
+                { cond: volavg >=1000000, text: `20D Avg Volume: ${volavg.toLocaleString()} (>1M shares ideal)` },
+                { cond: adx >=25, text: `Trend Strength: ADX ${adx} (>25 confirms trend)` },
+                { cond: trix > 0, text: `TRIX Momentum: ${trix} (>0 bullish crossover)` },
+                { cond: price > 0, text: `Price Action: Check if above 8/21 EMA on daily chart` }
+            ];
+           
+            checklist.innerHTML = checks.map((check, index) => {
+                const cls = check.cond ? (index === 0 ? (sectorInfo ? sectorInfo.statusClass : 'yellow') : 'green') : 'red';
+                if (check.cond) score++;
+                return `<li class="${cls}">${check.text}</li>`;
+            }).join('');
+           
+            const status = score >= 5 ? '🟢 SWING GREENLIGHT (1-7 Days)' : 
+                          score >= 4 ? '🟡 CAUTIOUS SETUP (Monitor)' : 
+                          '🔴 AVOID/Wait for Setup';
+            const atr = price * 0.02; // 2% ATR proxy for swing
+            const sl = price - atr;
+            const t1 = price + (2 * atr);
+            const t2 = price + (4 * atr);
+            const size = Math.floor((capital * 0.02) / atr); // 2% risk
+           
+            // Calculate profit/loss values
+            const lossAmount = (price - sl) * size;
+            const lossPercent = ((price - sl) / price * 100).toFixed(2);
+            
+            const profitT1Amount = (t1 - price) * size;
+            const profitT1Percent = ((t1 - price) / price * 100).toFixed(2);
+            
+            const profitT2Amount = (t2 - price) * size;
+            const profitT2Percent = ((t2 - price) / price * 100).toFixed(2);
+            
+            // Calculate position value
+            const positionValue = price * size;
+            
+            // Apply gradient to important numbers
+            const gradientPrice = `<span class="gradient-number">₹${price.toFixed(2)}</span>`;
+            const gradientSL = `<span class="gradient-number">₹${sl.toFixed(2)}</span>`;
+            const gradientT1 = `<span class="gradient-number">₹${t1.toFixed(2)}</span>`;
+            const gradientT2 = `<span class="gradient-number">₹${t2.toFixed(2)}</span>`;
+            const gradientSize = `<span class="gradient-number">${size}</span>`;
+            const gradientPosition = `<span class="gradient-number">₹${positionValue.toLocaleString('en-IN')}</span>`;
+            
+            document.getElementById('swingplan').innerHTML = `
+                <div style="background:var(--bg-secondary);padding:20px;border-radius:10px;border-left:5px solid ${score >= 5 ? 'rgba(76, 175, 80, 0.8)' : score >= 4 ? 'rgba(255, 193, 7, 0.8)' : 'rgba(244, 67, 54, 0.8)'}">
+                    <strong style="font-size:1.1em; color: ${score >= 5 ? 'rgba(76, 175, 80, 0.95)' : score >= 4 ? 'rgba(255, 193, 7, 0.95)' : 'rgba(244, 67, 54, 0.95)'}">${status}</strong><br>
+                    📊 Stock: <span style="font-weight:bold">${stock}</span> | Sector: <span style="font-weight:bold">${sector}</span><br>
+                    📈 Sector Status: ${sectorStatus} (RSI: ${sectorRSI})<br>
+                    📍 Entry: ${gradientPrice}<br>
+                    🛑 SL: ${gradientSL} (2% ATR-based)<br>
+                    🎯 T1: ${gradientT1} (2:1 RR, scale 50%)<br>
+                    🎯 T2: ${gradientT2} (Trail SL to T1 after hit)<br>
+                    💰 Size: ${gradientSize} shares (2% risk on ₹${(capital/100000).toFixed(0)} Lakh capital)<br>
+                    📊 Position Value: ${gradientPosition}<br>
+                    ⏱️ Hold: 1-7 days max | Exit if RSI>80 | Trail daily by ATR
+                </div>
+            `;
+            
+            // Update Profit/Loss Grid with gradient numbers
+            document.getElementById('profitLossGrid').innerHTML = `
+                <div class="pl-box pl-loss">
+                    <strong>📉 STOP LOSS</strong><br>
+                    <div class="pl-number loss-text">-<span class="gradient-number">₹${lossAmount.toLocaleString('en-IN')}</span></div>
+                    <div class="loss-text"><span class="gradient-number">${lossPercent}%</span> loss</div>
+                    <small>Risk per trade: 2% of capital</small>
+                </div>
+                <div class="pl-box pl-profit">
+                    <strong>🎯 TARGET 1</strong><br>
+                    <div class="pl-number profit-text">+<span class="gradient-number">₹${profitT1Amount.toLocaleString('en-IN')}</span></div>
+                    <div class="profit-text"><span class="gradient-number">${profitT1Percent}%</span> profit</div>
+                    <small>Risk:Reward = 1:2</small>
+                </div>
+                <div class="pl-box pl-profit">
+                    <strong>🚀 TARGET 2</strong><br>
+                    <div class="pl-number profit-text">+<span class="gradient-number">₹${profitT2Amount.toLocaleString('en-IN')}</span></div>
+                    <div class="profit-text"><span class="gradient-number">${profitT2Percent}%</span> profit</div>
+                    <small>Risk:Reward = 1:4</small>
+                </div>
+            `;
+           
+            document.getElementById('alerts').innerHTML = `PURE TECHNICAL ANALYSIS | Score: <span class="gradient-number">${score}/${total}</span> | Position: <span class="gradient-number">₹${positionValue.toLocaleString('en-IN')}</span> | ${score>=5 ? '🟢 EXECUTION READY' : score>=4 ? '🟡 MONITOR FOR ENTRY' : '🔴 AVOID'} | Risk per trade: <span class="gradient-number">₹${lossAmount.toLocaleString('en-IN')}</span> (<span class="gradient-number">${lossPercent}%</span>)`;
+        }
+       
+        // Sample momentum chart
+        let swingChart;
+        function createChart() {
+            const ctx = document.getElementById('swingchart').getContext('2d');
+            
+            // Get current theme colors - using gradient colors
+            const chartColor = isLight ? '#556B2F' : '#FFD700';
+            const bgColor = isLight ? 'rgba(85, 107, 47, 0.1)' : 'rgba(255, 215, 0, 0.1)';
+            const gridColor = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.15)';
+            const textColor = isLight ? '#556B2F' : '#FFD700';
+            
+            if (swingChart) {
+                swingChart.destroy();
+            }
+            
+            swingChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['D-5','D-3','D-1','Today','T+1','T+3'],
+                    datasets: [{
+                        label: 'Sector Momentum Index',
+                        data: [45,52,60,72,68,75],
+                        borderColor: chartColor,
+                        backgroundColor: bgColor,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: chartColor,
+                        pointBorderColor: isLight ? '#FFF' : '#1a1a1a',
+                        pointBorderWidth: 2,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: { 
+                        y: { 
+                            beginAtZero: false,
+                            min: 30,
+                            max: 100,
+                            grid: { color: gridColor },
+                            ticks: { 
+                                color: textColor,
+                                font: { weight: 'bold' }
+                            }
+                        },
+                        x: { 
+                            grid: { color: gridColor },
+                            ticks: { 
+                                color: textColor,
+                                font: { weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: { 
+                        legend: { 
+                            labels: { 
+                                color: textColor,
+                                font: { 
+                                    weight: 'bold',
+                                    size: 12
+                                }
+                            } 
+                        },
+                        tooltip: { 
+                            mode: 'index', 
+                            intersect: false,
+                            backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.85)',
+                            titleColor: isLight ? '#556B2F' : '#FFD700',
+                            bodyColor: isLight ? '#2E8B57' : '#FFFFFF',
+                            borderColor: isLight ? '#2E8B57' : '#FFD700',
+                            borderWidth: 1
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateChartColors() {
+            if (swingChart) {
+                const chartColor = isLight ? '#556B2F' : '#FFD700';
+                const bgColor = isLight ? 'rgba(85, 107, 47, 0.1)' : 'rgba(255, 215, 0, 0.1)';
+                const gridColor = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.15)';
+                const textColor = isLight ? '#556B2F' : '#FFD700';
+                
+                swingChart.data.datasets[0].borderColor = chartColor;
+                swingChart.data.datasets[0].backgroundColor = bgColor;
+                swingChart.data.datasets[0].pointBackgroundColor = chartColor;
+                swingChart.data.datasets[0].pointBorderColor = isLight ? '#FFF' : '#1a1a1a';
+                
+                swingChart.options.scales.y.grid.color = gridColor;
+                swingChart.options.scales.y.ticks.color = textColor;
+                swingChart.options.scales.x.grid.color = gridColor;
+                swingChart.options.scales.x.ticks.color = textColor;
+                swingChart.options.plugins.legend.labels.color = textColor;
+                swingChart.options.plugins.tooltip.backgroundColor = isLight ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.85)';
+                swingChart.options.plugins.tooltip.titleColor = isLight ? '#556B2F' : '#FFD700';
+                swingChart.options.plugins.tooltip.bodyColor = isLight ? '#2E8B57' : '#FFFFFF';
+                swingChart.options.plugins.tooltip.borderColor = isLight ? '#2E8B57' : '#FFD700';
+                
+                swingChart.update();
+            }
+        }
+        
+        // Initialize chart on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            createChart();
+        });
+    </script>
+</body>
+</html>
